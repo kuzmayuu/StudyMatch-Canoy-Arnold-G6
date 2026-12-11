@@ -109,3 +109,45 @@ No new features were added in this increment. The existing features were made ha
 ```
 python manage.py test
 ```
+
+
+## 8. Deployment
+
+**Live website:** https://studymatch-14il.onrender.com
+
+**GitHub repository:** https://github.com/kuzmayuu/StudyMatch-Canoy-Arnold-G6
+
+### Test accounts
+
+These are demo accounts for testing the deployed application only.
+
+| Role | Email | Test password |
+|---|---|---|
+| Administrator | `admin@cit.edu` | `StudyMatch2026` |
+| Student | `student@cit.edu` | `StudyMatch2026` |
+
+Do not use these credentials for personal accounts or other services.
+
+### Deployment steps followed
+
+1. Push the StudyMatch project to the GitHub repository.
+2. Create and configure the Supabase PostgreSQL database.
+3. Copy the Supabase database connection string and configure it in Render as `DATABASE_URL`, including `?sslmode=require`.
+4. Create a Render web service and connect it to the GitHub repository.
+5. Configure the production environment variables in Render, including `SECRET_KEY`, `DATABASE_URL`, and `DEBUG` with debugging disabled.
+6. Configure the service to install the project requirements and run the Django application with Gunicorn.
+7. Run the Django database migrations against the Supabase database.
+8. Collect the static files for production.
+9. Run the demo-data seed command to create the administrator and sample student accounts.
+10. Deploy the service on Render and use `/login/` as the health-check path.
+11. Open the live website and test the student and administrator accounts and their role-specific pages.
+
+The Render deployment configuration handles package installation, static-file collection, migrations, and demo-data seeding. The application uses Supabase PostgreSQL for its production database.
+
+### Live deployment notes
+
+- The application is hosted on Render using a free web service.
+- PostgreSQL is hosted by Supabase.
+- The application runs with Django and Gunicorn, and static files are served using WhiteNoise.
+- The free Render service may sleep when idle, so the first request after inactivity may take longer to load.
+- Profile photos are stored on the web server's local disk and may not persist across free-tier redeployments.
