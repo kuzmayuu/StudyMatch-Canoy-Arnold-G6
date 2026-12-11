@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
-from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
+from django.core.validators import FileExtensionValidator, MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.utils import timezone
 
@@ -68,6 +68,13 @@ class User(AbstractBaseUser, PermissionsMixin):
     def __str__(self):
         return self.email
 
+    def save(self, *args, **kwargs):
+        # Keep emails lowercase and student IDs uppercase so uniqueness checks cannot be bypassed.
+        self.email = self.email.strip().lower()
+        if self.student_id_no:
+            self.student_id_no = self.student_id_no.strip().upper()
+        super().save(*args, **kwargs)
+
     @property
     def is_active(self):
         # Django's auth backend refuses to log in users whose is_active is False (BR-05).
@@ -115,7 +122,12 @@ class Profile(models.Model):
         validators=[RegexValidator(r"^\+?[0-9 ()-]{7,20}$", "Enter a valid contact number.")],
     )
     bio = models.CharField(max_length=300, blank=True)
-    profile_photo = models.ImageField(upload_to="profile_photos/", null=True, blank=True)
+    profile_photo = models.ImageField(
+        upload_to="profile_photos/",
+        null=True,
+        blank=True,
+        validators=[FileExtensionValidator(["jpg", "jpeg", "png", "gif", "webp"])],
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):

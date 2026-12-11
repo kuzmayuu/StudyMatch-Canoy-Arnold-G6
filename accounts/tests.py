@@ -1,7 +1,14 @@
+import io
+import os
+import shutil
+import tempfile
 from datetime import timedelta
 
 from django.contrib.messages import get_messages
-from django.test import TestCase, override_settings
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import Client, RequestFactory, TestCase, override_settings
+from django.views.defaults import server_error
+from PIL import Image
 from django.urls import reverse
 from django.utils import timezone
 
@@ -238,3 +245,84 @@ class ProfileTests(TestCase):
     def test_invalid_year_level_is_rejected(self):
         response = self.client.post(reverse("accounts:profile_edit"), self.update_data(year_level="9"))
         self.assertIn("year_level", response.context["profile_form"].errors)
+
+
+class ErrorPageAndSecurityTests(TestCase):
+    def test_custom_404_page(self):
+        response = self.client.get("/this-page-does-not-exist/")
+        self.assertEqual(response.status_code, 404)
+        self.assertContains(response, "Page not found", status_code=404)
+        self.assertNotContains(response, "URLconf", status_code=404)
+
+    def test_custom_500_page(self):
+        response = server_error(RequestFactory().get("/"))
+        self.assertEqual(response.status_code, 500)
+        self.assertIn(b"Something went wrong", response.content)
+
+    def test_csrf_token_is_required_on_post(self):
+        strict_client = Client(enforce_csrf_checks=True)
+        response = strict_client.post(reverse("accounts:login"), {"email": "a@cit.edu", "password": PASSWORD})
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(response, "Security check failed", status_code=403)
+
+    def test_suspended_user_is_logged_out_of_existing_session(self):
+        student = make_student()
+        self.client.force_login(student)
+        self.assertEqual(self.client.get(reverse("accounts:student_dashboard")).status_code, 200)
+        student.status = User.Status.SUSPENDED
+        student.save()
+        response = self.client.get(reverse("accounts:student_dashboard"))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse("accounts:login"), response["Location"])
+
+    def test_email_and_student_id_are_normalized_when_saved(self):
+        user = User.objects.create_user(
+            email="  MixedCase@CIT.edu ", password=PASSWORD, first_name="M", last_name="C", student_id_no="ab-1234"
+        )
+        self.assertEqual(user.email, "mixedcase@cit.edu")
+        self.assertEqual(user.student_id_no, "AB-1234")
+
+
+@override_settings(ALLOWED_EMAIL_DOMAIN="cit.edu")
+class ProfileHardeningTests(TestCase):
+    def setUp(self):
+        self.media = tempfile.mkdtemp()
+        override = override_settings(MEDIA_ROOT=self.media)
+        override.enable()
+        self.addCleanup(override.disable)
+        self.addCleanup(shutil.rmtree, self.media, ignore_errors=True)
+        self.student = make_student()
+        self.client.force_login(self.student)
+        self.url = reverse("accounts:profile_edit")
+
+    def data(self, **overrides):
+        data = {"first_name": "Juan", "last_name": "Dela Cruz", "email": "juan@cit.edu", "program": "BSIT", "year_level": "2"}
+        data.update(overrides)
+        return data
+
+    def png(self, name):
+        buffer = io.BytesIO()
+        Image.new("RGB", (8, 8), "red").save(buffer, "PNG")
+        return SimpleUploadedFile(name, buffer.getvalue(), content_type="image/png")
+
+    def test_non_image_upload_is_rejected(self):
+        bad = SimpleUploadedFile("notes.txt", b"just text", content_type="text/plain")
+        response = self.client.post(self.url, self.data(profile_photo=bad))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("profile_photo", response.context["profile_form"].errors)
+
+    def test_valid_photo_is_saved_and_old_photo_is_deleted_when_replaced(self):
+        self.client.post(self.url, self.data(profile_photo=self.png("first.png")))
+        old_path = Profile.objects.get(user=self.student).profile_photo.path
+        self.assertTrue(os.path.exists(old_path))
+        self.client.post(self.url, self.data(profile_photo=self.png("second.png")))
+        new_path = Profile.objects.get(user=self.student).profile_photo.path
+        self.assertNotEqual(old_path, new_path)
+        self.assertTrue(os.path.exists(new_path))
+        self.assertFalse(os.path.exists(old_path))
+
+    def test_nothing_is_saved_when_one_part_of_the_form_is_invalid(self):
+        response = self.client.post(self.url, self.data(first_name="Changed", year_level="99"))
+        self.assertEqual(response.status_code, 200)
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.first_name, "Juan")  # the valid name change was not saved on its own

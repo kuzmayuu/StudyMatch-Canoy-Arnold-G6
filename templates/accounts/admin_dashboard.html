@@ -30,7 +30,7 @@
           <td>{{ u.created_at|date:"M j, Y" }}</td>
           <td>
             {% if u.role == 'STUDENT' %}
-            <form method="post" action="{% url 'accounts:toggle_user_status' u.pk %}" class="inline-form">
+            <form method="post" action="{% url 'accounts:toggle_user_status' u.pk %}" class="inline-form" onsubmit="return confirm('Change the status of this account?');">
               {% csrf_token %}
               <button type="submit" class="btn btn-small">{% if u.status == 'ACTIVE' %}Suspend{% else %}Restore{% endif %}</button>
             </form>

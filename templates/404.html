@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Page not found &middot; StudyMatch{% endblock %}
+{% block content %}
+<section class="card narrow center">
+  <h1>Page not found</h1>
+  <p class="muted">We couldn't find what you were looking for. The link may be wrong, or the item may have been removed.</p>
+  {% if user.is_authenticated %}
+    <a class="btn btn-primary" href="{% url 'accounts:dashboard' %}">Go to my dashboard</a>
+  {% else %}
+    <a class="btn btn-primary" href="{% url 'accounts:login' %}">Go to login</a>
+  {% endif %}
+</section>
+{% endblock %}

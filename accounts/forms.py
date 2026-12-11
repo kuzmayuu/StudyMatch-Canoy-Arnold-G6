@@ -2,6 +2,7 @@ from django import forms
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.utils import timezone
 
 from .models import Profile, User
@@ -70,7 +71,8 @@ class RegistrationForm(forms.ModelForm):
         user.role = User.Role.STUDENT
         user.set_password(self.cleaned_data["password1"])  # hashed, never plain text
         if commit:
-            user.save()
+            with transaction.atomic():  # the user and the profile created by the signal are saved together
+                user.save()
         return user
 
 

@@ -76,11 +76,36 @@ This is what StudyMatch exists to do: help a student find compatible study partn
 1. **My subjects** (`/matching/my-subjects/`): choose up to 10 subjects from the catalog.
 2. **Availability** (`/matching/availability/`): add, edit and delete weekly time slots.
 3. **Preferences** (`/matching/preferences/`): study style, group size and venue (optional, improves ranking).
+4. **Find partners** (`/matching/partners/find/`): see compatible students ranked by a match score from 0 to 100, optionally filtered by subject.
+5. **Send a request** to a partner for a shared subject, with an optional message.
+6. **Requests** (`/matching/requests/`): accept or decline requests you received; cancel pending requests you sent; remove finished ones from your history. Pending requests expire after 7 days.
+7. **Partners** (`/matching/partners/`): your accepted partners. Their email is only shown after a request was accepted.
 
-**Administrator flow**: manage the subject catalog (`/matching/subjects/`: add, edit, delete) and see the overview of the matching activity on the admin dashboard.
+**Administrator flow**: manage the subject catalog (`/matching/subjects/`: add, edit, delete) and see the overview of the matching activity on the admin dashboard. It also lists every match request (read only).
 
-**Tables (from the SDD ERD)**: `matching_subject`, `matching_usersubject` (many-to-many link between users and subjects), `matching_availabilityslot`, `matching_studypreference`. Each record belongs to a user through a foreign key, and students can only see or change their own records.
+**Tables (from the SDD ERD)**: `matching_subject`, `matching_usersubject` (many-to-many link between users and subjects), `matching_availabilityslot`, `matching_studypreference`, `matching_matchrequest`. Each record belongs to a user through a foreign key, and students can only see or change their own records.
 
-**CRUD**: Subjects (admin create/read/update/delete), my subjects (add/list/remove), availability slots (create/read/update/delete), study preferences (create/update).
+**CRUD**: Subjects (admin create/read/update/delete), my subjects (add/list/remove), availability slots (create/read/update/delete), study preferences (create/update), match requests (send, view, accept/decline/cancel, delete from history).
 
-**Business rules enforced**: BR-07 (1 to 10 subjects, no duplicates), BR-08 (subject and slot needed before matching), BR-09 (slot must end after it starts and not overlap), BR-10 (one preference record per student).
+**Business rules enforced**: BR-07 (1 to 10 subjects, no duplicates), BR-08 (subject and slot needed before matching), BR-09 (slot must end after it starts and not overlap), BR-10 (one preference record per student), BR-11 to BR-17 (candidate rules, match score, no self or duplicate requests, 20 pending request limit, only the receiver responds, 7-day expiry, email shown only after acceptance).
+
+## 7. Hardening (PD3)
+
+No new features were added in this increment. The existing features were made harder to break.
+
+| Area | What was done |
+|---|---|
+| Validation and errors | Every form is validated on the server (required fields, formats, ranges, business rules BR-01 to BR-16). Every action shows a success or error message. Custom 400, 403, 403 (CSRF), 404 and 500 pages replace Django's debug pages. Unknown ids return 404 through `get_object_or_404`. |
+| Access control | Every view requires login and checks the role inside the view (`role_required`). Records are always looked up with the logged-in user (for example `get_object_or_404(AvailabilitySlot, pk=pk, user=request.user)`), so changing an id in the URL gives a 404. A suspended user's existing session stops working immediately. |
+| Safe requests | All data-changing views accept POST only. Delete actions show a confirmation page first (GET shows the question, POST deletes). Every POST form has a CSRF token. No raw SQL and no `\|safe` is used. |
+| Secrets and DEBUG | `SECRET_KEY`, database credentials and `DEBUG` come from `.env`. `DEBUG` is off unless `.env` turns it on, and the site refuses to start without a `SECRET_KEY`. |
+| Data integrity | Constraints: unique (email, student ID, case-insensitive subject code, one pending request per pair and subject), check (end time after start, no self requests, score 0 to 100), choices and validators (photo type, year level, group size). Multi-step saves use `transaction.atomic()` and request answers lock the row with `select_for_update()` so a double click cannot answer twice. Forms redirect after a successful POST, and buttons lock after the first click. |
+| Foreign keys (`on_delete`) | `CASCADE` for records that belong to a user (profile, subjects, slots, preferences, requests), because they have no meaning without the user. `PROTECT` for `MatchRequest.subject`, so a subject used in requests cannot be deleted (mark it inactive instead). |
+| Performance | `select_related` and `prefetch_related` are used on list pages (requests, partners, candidates, subjects). |
+| Files | Profile photos must be jpg, jpeg, png, gif or webp, at most 2 MB. Replaced photos are deleted from disk. |
+
+### Running the tests
+
+```
+python manage.py test
+```

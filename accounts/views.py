@@ -1,6 +1,8 @@
 from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
+from django.core.files.storage import default_storage
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
@@ -88,17 +90,18 @@ def admin_dashboard(request):
 @role_required(User.Role.ADMIN)
 @require_POST
 def toggle_user_status(request, user_id):
-    target = get_object_or_404(User, pk=user_id)
-    if target.pk == request.user.pk or target.role == User.Role.ADMIN:
-        messages.error(request, "You cannot change the status of an administrator account.")
-    elif target.status == User.Status.ACTIVE:
-        target.status = User.Status.SUSPENDED
-        target.save(update_fields=["status"])
-        messages.success(request, f"{target.email} has been suspended.")
-    else:
-        target.status = User.Status.ACTIVE
-        target.save(update_fields=["status"])
-        messages.success(request, f"{target.email} has been restored.")
+    with transaction.atomic():
+        target = get_object_or_404(User.objects.select_for_update(), pk=user_id)
+        if target.pk == request.user.pk or target.role == User.Role.ADMIN:
+            messages.error(request, "You cannot change the status of an administrator account.")
+        elif target.status == User.Status.ACTIVE:
+            target.status = User.Status.SUSPENDED
+            target.save(update_fields=["status"])
+            messages.success(request, f"{target.email} has been suspended.")
+        else:
+            target.status = User.Status.ACTIVE
+            target.save(update_fields=["status"])
+            messages.success(request, f"{target.email} has been restored.")
     return redirect("accounts:admin_dashboard")
 
 
@@ -113,11 +116,16 @@ def profile_edit(request):
     # No user id in the URL: a user can only ever edit their own profile.
     profile, _ = Profile.objects.get_or_create(user=request.user)
     if request.method == "POST":
+        old_photo = profile.profile_photo.name if profile.profile_photo else None
         user_form = UserUpdateForm(request.POST, instance=request.user)
         profile_form = ProfileUpdateForm(request.POST, request.FILES, instance=profile)
         if user_form.is_valid() and profile_form.is_valid():
-            user_form.save()
-            profile_form.save()
+            with transaction.atomic():  # both parts are saved, or neither
+                user_form.save()
+                profile_form.save()
+            new_photo = profile.profile_photo.name if profile.profile_photo else None
+            if old_photo and old_photo != new_photo:
+                default_storage.delete(old_photo)  # do not leave replaced photos on disk
             messages.success(request, "Your profile was updated successfully.")
             return redirect("accounts:profile")
         messages.error(request, "Please fix the errors below and try again.")

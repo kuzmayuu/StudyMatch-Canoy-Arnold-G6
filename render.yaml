@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: studymatch
+    runtime: python
+    plan: free
+    buildCommand: ./build.sh
+    startCommand: gunicorn studymatch.wsgi:application
+    healthCheckPath: /login/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: DEBUG
+        value: "False"
+      - key: USE_HTTPS
+        value: "True"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false        # paste your Supabase Session pooler URI in the Render dashboard
+      - key: ALLOWED_EMAIL_DOMAIN
+        value: cit.edu

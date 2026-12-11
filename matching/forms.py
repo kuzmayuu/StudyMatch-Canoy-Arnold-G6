@@ -1,5 +1,7 @@
 from django import forms
 from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.db.models import Q
 
 from .models import (
     MAX_SUBJECTS,
@@ -8,6 +10,7 @@ from .models import (
     Subject,
     UserSubject,
 )
+from .models import MAX_PENDING_REQUESTS, MatchRequest
 
 
 class SubjectForm(forms.ModelForm):
@@ -43,7 +46,8 @@ class AddSubjectForm(forms.Form):
         return cleaned
 
     def save(self):
-        return UserSubject.objects.create(user=self.user, subject=self.cleaned_data["subject"])
+        with transaction.atomic():
+            return UserSubject.objects.create(user=self.user, subject=self.cleaned_data["subject"])
 
 
 class AvailabilitySlotForm(forms.ModelForm):
@@ -68,3 +72,47 @@ class StudyPreferenceForm(forms.ModelForm):
         }
 
 
+class MatchRequestForm(forms.Form):
+    """Send a partner request (BR-13 to BR-15)."""
+
+    subject = forms.ModelChoiceField(queryset=Subject.objects.none(), empty_label=None, label="Subject to study together")
+    message = forms.CharField(
+        max_length=200, required=False, label="Message (optional)", widget=forms.Textarea(attrs={"rows": 3})
+    )
+
+    def __init__(self, *args, requester, receiver, match, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.requester = requester
+        self.receiver = receiver
+        self.match = match
+        self.fields["subject"].queryset = Subject.objects.filter(pk__in=match["shared_subject_ids"])
+
+    def clean(self):
+        cleaned = super().clean()
+        subject = cleaned.get("subject")
+        if subject is None:
+            return cleaned
+        pair = MatchRequest.objects.filter(subject=subject)
+        if pair.filter(requester=self.requester, receiver=self.receiver, status=MatchRequest.Status.PENDING).exists():
+            raise ValidationError("You already have a pending request to this student for this subject.")  # BR-14
+        if pair.filter(requester=self.receiver, receiver=self.requester, status=MatchRequest.Status.PENDING).exists():
+            raise ValidationError("This student already sent you a request for this subject. Check your received requests.")
+        already = pair.filter(status=MatchRequest.Status.ACCEPTED).filter(
+            Q(requester=self.requester, receiver=self.receiver) | Q(requester=self.receiver, receiver=self.requester)
+        )
+        if already.exists():
+            raise ValidationError("You are already study partners for this subject.")
+        pending = MatchRequest.objects.filter(requester=self.requester, status=MatchRequest.Status.PENDING).count()
+        if pending >= MAX_PENDING_REQUESTS:
+            raise ValidationError(f"You can have at most {MAX_PENDING_REQUESTS} pending requests. Cancel one first.")  # BR-15
+        return cleaned
+
+    def save(self):
+        with transaction.atomic():
+            return MatchRequest.objects.create(
+                requester=self.requester,
+                receiver=self.receiver,
+                subject=self.cleaned_data["subject"],
+                match_score=self.match["score"],
+                message=self.cleaned_data["message"].strip(),
+            )

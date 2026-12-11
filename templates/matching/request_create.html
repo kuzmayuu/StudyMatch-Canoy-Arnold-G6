@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Send request &middot; StudyMatch{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Request {{ receiver.full_name }}</h1>
+  <p class="muted">Match score {{ match.score }} &middot; shared free time {{ match.overlap_label }} per week</p>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<p class="error">{{ form.non_field_errors|join:" " }}</p>{% endif %}
+    {% for field in form %}
+      <p>
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label><br>
+        {{ field }}
+        {% for e in field.errors %}<br><span class="error">{{ e }}</span>{% endfor %}
+      </p>
+    {% endfor %}
+    <button type="submit" class="btn btn-primary">Send request</button>
+    <a class="btn" href="{% url 'matching:find_partners' %}">Cancel</a>
+  </form>
+</section>
+{% endblock %}

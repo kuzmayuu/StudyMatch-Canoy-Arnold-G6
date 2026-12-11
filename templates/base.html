@@ -14,11 +14,15 @@
         {% if user.role == 'ADMIN' %}
           <a href="{% url 'accounts:admin_dashboard' %}">Admin Dashboard</a>
           <a href="{% url 'matching:subject_list' %}">Subjects</a>
+          <a href="{% url 'matching:admin_requests' %}">Requests</a>
         {% else %}
           <a href="{% url 'accounts:student_dashboard' %}">Dashboard</a>
           <a href="{% url 'matching:my_subjects' %}">Subjects</a>
           <a href="{% url 'matching:availability_list' %}">Availability</a>
           <a href="{% url 'matching:preferences' %}">Preferences</a>
+          <a href="{% url 'matching:find_partners' %}">Find Partners</a>
+          <a href="{% url 'matching:my_requests' %}">Requests</a>
+          <a href="{% url 'matching:my_partners' %}">Partners</a>
         {% endif %}
         <a href="{% url 'accounts:profile' %}">My Profile</a>
         <form method="post" action="{% url 'accounts:logout' %}" class="inline-form">
@@ -44,5 +48,17 @@
   </main>
 
   <footer class="footer">StudyMatch &middot; IM2 Project &middot; CIT-U</footer>
+  <script>
+    // Stop double submissions: lock the buttons right after a form is sent.
+    document.addEventListener("submit", function (event) {
+      var form = event.target;
+      setTimeout(function () {
+        form.querySelectorAll("button[type=submit]").forEach(function (button) { button.disabled = true; });
+      }, 0);
+    });
+    window.addEventListener("pageshow", function () {
+      document.querySelectorAll("button[type=submit]").forEach(function (button) { button.disabled = false; });
+    });
+  </script>
 </body>
 </html>

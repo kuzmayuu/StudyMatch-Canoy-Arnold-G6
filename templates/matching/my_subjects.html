@@ -24,10 +24,7 @@
           <td>{{ link.subject.subject_name }}</td>
           <td>{{ link.added_at|date:"M j, Y" }}</td>
           <td>
-            <form method="post" action="{% url 'matching:my_subject_remove' link.pk %}" class="inline-form">
-              {% csrf_token %}
-              <button type="submit" class="btn btn-small">Remove</button>
-            </form>
+            <a class="btn btn-small" href="{% url 'matching:my_subject_remove' link.pk %}">Remove</a>
           </td>
         </tr>
       {% endfor %}

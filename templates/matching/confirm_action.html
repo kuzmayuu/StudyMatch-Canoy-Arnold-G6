@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} &middot; StudyMatch{% endblock %}
+{% block content %}
+<section class="card narrow center">
+  <h1>{{ title }}</h1>
+  <p>Are you sure? {{ message }}</p>
+  <form method="post">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-primary">{{ confirm_label }}</button>
+    <a class="btn" href="{% url cancel_url %}">Cancel</a>
+  </form>
+</section>
+{% endblock %}

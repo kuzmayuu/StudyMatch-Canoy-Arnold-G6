@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Security check failed &middot; StudyMatch{% endblock %}
+{% block content %}
+<section class="card narrow center">
+  <h1>Security check failed</h1>
+  <p class="muted">Your form could not be verified. Your session may have expired. Please go back, reload the page and try again.</p>
+  <a class="btn btn-primary" href="{% url 'accounts:home' %}">Back to StudyMatch</a>
+</section>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}All requests &middot; StudyMatch{% endblock %}
+{% block content %}
+<h1>All partner requests</h1>
+<section class="card">
+  <form method="get" class="filter-row">
+    <label for="status">Status</label>
+    <select name="status" id="status">
+      <option value="">All</option>
+      {% for value, label in statuses %}
+        <option value="{{ value }}" {% if value == current %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-small">Filter</button>
+  </form>
+</section>
+<section class="card">
+  {% if requests %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>From</th><th>To</th><th>Subject</th><th>Score</th><th>Sent</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for r in requests %}
+        <tr>
+          <td>{{ r.requester.full_name }}</td>
+          <td>{{ r.receiver.full_name }}</td>
+          <td>{{ r.subject.subject_code }}</td>
+          <td>{{ r.match_score }}</td>
+          <td>{{ r.created_at|date:"M j, Y" }}</td>
+          <td><span class="badge badge-{{ r.status|lower }}">{{ r.get_status_display }}</span></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="muted">No requests found.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -4,9 +4,15 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F, Q
+from django.db.models.functions import Lower
+from datetime import timedelta
+
+from django.utils import timezone
 
 MAX_SUBJECTS = 10  # BR-07
 MIN_OVERLAP_MINUTES = 30  # BR-11
+MAX_PENDING_REQUESTS = 20  # BR-15
+REQUEST_EXPIRY_DAYS = 7  # BR-16
 
 
 def check_constraint(condition, name):
@@ -28,6 +34,7 @@ class Subject(models.Model):
 
     class Meta:
         ordering = ["subject_code"]
+        constraints = [models.UniqueConstraint(Lower("subject_code"), name="unique_subject_code_ci")]
 
     def __str__(self):
         return f"{self.subject_code} - {self.subject_name}"
@@ -114,3 +121,56 @@ class StudyPreference(models.Model):
         return f"Preferences of {self.user}"
 
 
+class MatchRequestQuerySet(models.QuerySet):
+    def expire_overdue(self):
+        """BR-16: pending requests expire 7 days after they were sent."""
+        return self.filter(status=MatchRequest.Status.PENDING, expires_at__lt=timezone.now()).update(
+            status=MatchRequest.Status.EXPIRED
+        )
+
+
+class MatchRequest(models.Model):
+    """A partner request between two students (SDD: match_requests)."""
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending"
+        ACCEPTED = "ACCEPTED", "Accepted"
+        DECLINED = "DECLINED", "Declined"
+        EXPIRED = "EXPIRED", "Expired"
+        CANCELLED = "CANCELLED", "Cancelled"
+
+    requester = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="sent_requests")
+    receiver = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="received_requests")
+    subject = models.ForeignKey(Subject, on_delete=models.PROTECT, related_name="match_requests")
+    match_score = models.DecimalField(max_digits=5, decimal_places=2)
+    message = models.CharField(max_length=200, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(editable=False)
+    responded_at = models.DateTimeField(null=True, blank=True)
+
+    objects = MatchRequestQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            check_constraint(~Q(requester=F("receiver")), "request_not_to_self"),  # BR-13
+            check_constraint(Q(match_score__gte=0, match_score__lte=100), "request_score_range"),
+            models.UniqueConstraint(
+                fields=["requester", "receiver", "subject"],
+                condition=Q(status="PENDING"),
+                name="unique_pending_request",  # BR-14
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.requester} -> {self.receiver} ({self.subject.subject_code}, {self.status})"
+
+    def save(self, *args, **kwargs):
+        if not self.expires_at:
+            self.expires_at = timezone.now() + timedelta(days=REQUEST_EXPIRY_DAYS)
+        super().save(*args, **kwargs)
+
+    @property
+    def is_pending(self):
+        return self.status == self.Status.PENDING

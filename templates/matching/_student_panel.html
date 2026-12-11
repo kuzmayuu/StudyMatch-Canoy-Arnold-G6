@@ -6,6 +6,10 @@
     <li>{% if slot_count %}&#10003;{% else %}&#9675;{% endif %} <a href="{% url 'matching:availability_list' %}">Add your availability</a> ({{ slot_count }} slots)</li>
     <li>{% if has_preference %}&#10003;{% else %}&#9675;{% endif %} <a href="{% url 'matching:preferences' %}">Set your study preferences</a> (optional, improves ranking)</li>
   </ul>
+  {% if ready %}
+    <p><a class="btn btn-primary" href="{% url 'matching:find_partners' %}">Find study partners</a>
+       <a class="btn" href="{% url 'matching:my_requests' %}">My requests</a></p>
+  {% endif %}
   {% if not ready %}
     <p class="muted">Choose at least one subject and one time slot to unlock partner search.</p>
   {% endif %}

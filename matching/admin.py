@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import AvailabilitySlot, StudyPreference, Subject, UserSubject
+from .models import AvailabilitySlot, MatchRequest, StudyPreference, Subject, UserSubject
 
 
 @admin.register(Subject)
@@ -24,3 +24,7 @@ class StudyPreferenceAdmin(admin.ModelAdmin):
     list_display = ("user", "study_style", "preferred_group_size", "preferred_venue")
 
 
+@admin.register(MatchRequest)
+class MatchRequestAdmin(admin.ModelAdmin):
+    list_display = ("requester", "receiver", "subject", "status", "match_score", "created_at")
+    list_filter = ("status",)
