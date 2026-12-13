@@ -4,35 +4,38 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}StudyMatch{% endblock %}</title>
+  <meta name="theme-color" content="#7a1f2b">
   <link rel="stylesheet" href="{% static 'css/style.css' %}">
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="{% url 'accounts:home' %}">StudyMatch</a>
+    <a class="brand" href="{% url 'accounts:home' %}"><span class="brand-mark">S</span>StudyMatch</a>
     <nav class="nav">
+      {% with current=request.resolver_match.url_name %}
       {% if user.is_authenticated %}
         {% if user.role == 'ADMIN' %}
-          <a href="{% url 'accounts:admin_dashboard' %}">Admin Dashboard</a>
-          <a href="{% url 'matching:subject_list' %}">Subjects</a>
-          <a href="{% url 'matching:admin_requests' %}">Requests</a>
+          <a href="{% url 'accounts:admin_dashboard' %}"{% if current == 'admin_dashboard' %} class="active"{% endif %}>Admin Dashboard</a>
+          <a href="{% url 'matching:subject_list' %}"{% if current == 'subject_list' %} class="active"{% endif %}>Subjects</a>
+          <a href="{% url 'matching:admin_requests' %}"{% if current == 'admin_requests' %} class="active"{% endif %}>Requests</a>
         {% else %}
-          <a href="{% url 'accounts:student_dashboard' %}">Dashboard</a>
-          <a href="{% url 'matching:my_subjects' %}">Subjects</a>
-          <a href="{% url 'matching:availability_list' %}">Availability</a>
-          <a href="{% url 'matching:preferences' %}">Preferences</a>
-          <a href="{% url 'matching:find_partners' %}">Find Partners</a>
-          <a href="{% url 'matching:my_requests' %}">Requests</a>
-          <a href="{% url 'matching:my_partners' %}">Partners</a>
+          <a href="{% url 'accounts:student_dashboard' %}"{% if current == 'student_dashboard' %} class="active"{% endif %}>Dashboard</a>
+          <a href="{% url 'matching:my_subjects' %}"{% if current == 'my_subjects' %} class="active"{% endif %}>Subjects</a>
+          <a href="{% url 'matching:availability_list' %}"{% if current == 'availability_list' %} class="active"{% endif %}>Availability</a>
+          <a href="{% url 'matching:preferences' %}"{% if current == 'preferences' %} class="active"{% endif %}>Preferences</a>
+          <a href="{% url 'matching:find_partners' %}"{% if current == 'find_partners' %} class="active"{% endif %}>Find Partners</a>
+          <a href="{% url 'matching:my_requests' %}"{% if current == 'my_requests' %} class="active"{% endif %}>Requests</a>
+          <a href="{% url 'matching:my_partners' %}"{% if current == 'my_partners' %} class="active"{% endif %}>Partners</a>
         {% endif %}
-        <a href="{% url 'accounts:profile' %}">My Profile</a>
+        <a href="{% url 'accounts:profile' %}"{% if current == 'profile' %} class="active"{% endif %}>My Profile</a>
         <form method="post" action="{% url 'accounts:logout' %}" class="inline-form">
           {% csrf_token %}
           <button type="submit" class="link-button">Log out ({{ user.first_name }})</button>
         </form>
       {% else %}
-        <a href="{% url 'accounts:login' %}">Log in</a>
-        <a href="{% url 'accounts:register' %}">Register</a>
+        <a href="{% url 'accounts:login' %}"{% if current == 'login' %} class="active"{% endif %}>Log in</a>
+        <a href="{% url 'accounts:register' %}"{% if current == 'register' %} class="active"{% endif %}>Register</a>
       {% endif %}
+      {% endwith %}
     </nav>
   </header>
 
@@ -47,7 +50,7 @@
     {% block content %}{% endblock %}
   </main>
 
-  <footer class="footer">StudyMatch &middot; IM2 Project &middot; CIT-U</footer>
+  <footer class="footer">StudyMatch &middot; Find your perfect study partner &middot; CIT-U</footer>
   <script>
     // Stop double submissions: lock the buttons right after a form is sent.
     document.addEventListener("submit", function (event) {
